@@ -1,6 +1,7 @@
 import * as Y from 'yjs';
-import { HocuspocusProvider } from '@hocuspocus/provider';
+import { WebsocketProvider } from 'y-websocket';
 import { BoardElement, migrateAndNormalizeElement } from '@dubheflow/shared';
+import { apiRequest } from '../api/client';
 import type { OnlinePeer } from '../stores/board';
 
 const PEER_COLORS = ['#38bdf8', '#a855f7', '#ec4899', '#10b981', '#f59e0b', '#ef4444'];
@@ -11,14 +12,24 @@ export interface YjsBridgeCallbacks {
   onSyncStatusChanged: (synced: boolean) => void;
 }
 
+function parseRoomName(roomName: string): { boardId: string; branchId: string } | null {
+  const parts = roomName.split(':');
+  if (parts.length === 4 && parts[0] === 'board' && parts[2] === 'branch') {
+    return { boardId: parts[1], branchId: parts[3] };
+  }
+  return null;
+}
+
 export class YjsBridge {
   public readonly doc: Y.Doc;
   public readonly yElements: Y.Map<Record<string, unknown>>;
   public readonly undoManager: Y.UndoManager;
-  private provider: HocuspocusProvider | null = null;
+  private provider: WebsocketProvider | null = null;
   private callbacks: YjsBridgeCallbacks;
   private localColor: string;
   private localName: string;
+  private activeRoom: { boardId: string; branchId: string } | null = null;
+  private snapshotTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(callbacks: YjsBridgeCallbacks, userName = 'Guest') {
     this.callbacks = callbacks;
@@ -28,13 +39,18 @@ export class YjsBridge {
     this.localName = userName;
     this.localColor = PEER_COLORS[Math.floor(Math.random() * PEER_COLORS.length)];
 
-    this.yElements.observe(() => {
+    this.yElements.observe((event) => {
       this.emitElements();
+      if (event.transaction.local) {
+        this.scheduleSnapshotSync();
+      }
     });
   }
 
   connect(roomName: string, token: string | null, offlineMode: boolean) {
     this.disconnectProvider();
+    this.activeRoom = parseRoomName(roomName);
+
     if (offlineMode) {
       this.callbacks.onSyncStatusChanged(false);
       this.emitElements();
@@ -44,40 +60,41 @@ export class YjsBridge {
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsUrl = `${wsProtocol}//${window.location.host}/collab`;
 
-    this.provider = new HocuspocusProvider({
-      url: wsUrl,
-      name: roomName,
-      document: this.doc,
-      token: token ?? '',
-      onSynced: ({ state }) => {
-        this.callbacks.onSyncStatusChanged(state);
-        this.emitElements();
-      },
-      onDisconnect: () => {
-        this.callbacks.onSyncStatusChanged(false);
-      },
+    this.provider = new WebsocketProvider(wsUrl, roomName, this.doc, {
+      params: token ? { token } : {},
     });
 
-    this.provider.setAwarenessField('user', {
+    this.provider.on('sync', (isSynced: boolean) => {
+      this.callbacks.onSyncStatusChanged(isSynced);
+      this.emitElements();
+    });
+
+    this.provider.on('status', (event: { status: string }) => {
+      if (event.status === 'disconnected') {
+        this.callbacks.onSyncStatusChanged(false);
+      }
+    });
+
+    this.provider.awareness.setLocalStateField('user', {
       name: this.localName,
       color: this.localColor,
     });
 
-    this.provider.awareness?.on('change', () => {
+    this.provider.awareness.on('change', () => {
       this.emitPeers();
     });
   }
 
   updateUserIdentity(name: string) {
     this.localName = name;
-    this.provider?.setAwarenessField('user', {
+    this.provider?.awareness.setLocalStateField('user', {
       name: this.localName,
       color: this.localColor,
     });
   }
 
   broadcastCursor(cursor: { x: number; y: number } | null) {
-    this.provider?.setAwarenessField('cursor', cursor);
+    this.provider?.awareness.setLocalStateField('cursor', cursor);
   }
 
   upsertElement(el: BoardElement) {
@@ -122,6 +139,23 @@ export class YjsBridge {
     return list.sort((a, b) => a.zIndex - b.zIndex);
   }
 
+  private scheduleSnapshotSync() {
+    if (!this.activeRoom || !this.provider) return;
+    if (this.snapshotTimer) {
+      clearTimeout(this.snapshotTimer);
+    }
+    const { boardId, branchId } = this.activeRoom;
+    this.snapshotTimer = setTimeout(() => {
+      const elements = this.getAllElements();
+      void apiRequest(`/api/boards/${boardId}/branches/${branchId}/snapshot`, {
+        method: 'PUT',
+        body: JSON.stringify({ elements }),
+      }).catch(() => {
+        // Ignore snapshot sync errors (e.g. read-only user or offline)
+      });
+    }, 1500);
+  }
+
   private emitElements() {
     this.callbacks.onElementsChanged(this.getAllElements());
   }
@@ -148,6 +182,10 @@ export class YjsBridge {
   }
 
   private disconnectProvider() {
+    if (this.snapshotTimer) {
+      clearTimeout(this.snapshotTimer);
+      this.snapshotTimer = null;
+    }
     if (this.provider) {
       this.provider.destroy();
       this.provider = null;

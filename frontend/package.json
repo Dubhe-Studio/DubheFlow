@@ -11,7 +11,6 @@
   },
   "dependencies": {
     "@dubheflow/shared": "*",
-    "@hocuspocus/provider": "^2.15.2",
     "@vueuse/core": "^11.1.0",
     "lucide-vue-next": "^0.453.0",
     "naive-ui": "^2.40.1",
@@ -19,6 +18,7 @@
     "pinia": "^2.2.4",
     "vue": "^3.5.12",
     "vue-i18n": "^9.14.1",
+    "y-websocket": "^2.0.4",
     "yjs": "^13.6.20"
   },
   "devDependencies": {

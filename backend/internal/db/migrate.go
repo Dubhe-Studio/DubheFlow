@@ -1,9 +1,18 @@
-import { randomUUID } from 'node:crypto';
-import { query } from './pool.js';
-import { config } from '../config.js';
-import { hashPassword } from '../services/auth.js';
+package db
 
-const MIGRATION_SQL = `
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/Dubhe-Studio/DubheFlow/backend/internal/auth"
+	"github.com/Dubhe-Studio/DubheFlow/backend/internal/config"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+const migrationSQL = `
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
@@ -96,49 +105,66 @@ CREATE TABLE IF NOT EXISTS assets (
 CREATE INDEX IF NOT EXISTS idx_board_branches_board_id ON board_branches(board_id);
 CREATE INDEX IF NOT EXISTS idx_pull_requests_board_id ON pull_requests(board_id);
 CREATE INDEX IF NOT EXISTS idx_board_snapshots_branch_id ON board_snapshots(branch_id);
-`;
+`
 
-export async function runMigrations(): Promise<void> {
-  await query(MIGRATION_SQL);
+func RunMigrations(ctx context.Context, pool *pgxpool.Pool, cfg *config.Config) error {
+	if _, err := pool.Exec(ctx, migrationSQL); err != nil {
+		return fmt.Errorf("run schema migration: %w", err)
+	}
 
-  // Seed default GitHub OAuth settings if not present
-  await query(
-    `INSERT INTO system_settings (key, value)
-     VALUES ('github_oauth', $1::jsonb)
-     ON CONFLICT (key) DO NOTHING`,
-    [JSON.stringify(config.githubDefaults)],
-  );
+	ghBytes, err := json.Marshal(cfg.GitHubDefaults)
+	if err != nil {
+		return fmt.Errorf("marshal github defaults: %w", err)
+	}
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO system_settings (key, value)
+		 VALUES ('github_oauth', $1::jsonb)
+		 ON CONFLICT (key) DO NOTHING`,
+		string(ghBytes),
+	); err != nil {
+		return fmt.Errorf("seed github oauth settings: %w", err)
+	}
 
-  // Bootstrap initial admin user and a welcome board if no admin exists
-  const existingAdmin = await query<{ id: string }>(
-    `SELECT id FROM users WHERE role = 'admin' LIMIT 1`,
-  );
-  if (existingAdmin.rowCount === 0) {
-    const adminId = randomUUID();
-    const passwordHash = hashPassword(config.adminPassword);
-    await query(
-      `INSERT INTO users (id, email, name, password_hash, role)
-       VALUES ($1, $2, $3, $4, 'admin')
-       ON CONFLICT (email) DO NOTHING`,
-      [adminId, config.adminEmail.toLowerCase(), config.adminName, passwordHash],
-    );
+	var existingID string
+	err = pool.QueryRow(ctx, `SELECT id FROM users WHERE role = 'admin' LIMIT 1`).Scan(&existingID)
+	if err != nil {
+		// No admin user exists yet; bootstrap initial admin & welcome board.
+		adminID := uuid.NewString()
+		passwordHash, hashErr := auth.HashPassword(cfg.AdminPassword)
+		if hashErr != nil {
+			return fmt.Errorf("hash initial admin password: %w", hashErr)
+		}
 
-    const boardId = randomUUID();
-    const branchId = randomUUID();
-    await query(
-      `INSERT INTO boards (id, title, description, owner_id, default_permission)
-       VALUES ($1, $2, $3, $4, 'fork')`,
-      [
-        boardId,
-        'Welcome to DubheFlow',
-        'Default starter whiteboard supporting real-time collaboration and branching.',
-        adminId,
-      ],
-    );
-    await query(
-      `INSERT INTO board_branches (id, board_id, name, is_default, created_by)
-       VALUES ($1, $2, 'main', TRUE, $3)`,
-      [branchId, boardId, adminId],
-    );
-  }
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO users (id, email, name, password_hash, role)
+			 VALUES ($1, $2, $3, $4, 'admin')
+			 ON CONFLICT (email) DO NOTHING`,
+			adminID, strings.ToLower(cfg.AdminEmail), cfg.AdminName, passwordHash,
+		); err != nil {
+			return fmt.Errorf("insert initial admin: %w", err)
+		}
+
+		boardID := uuid.NewString()
+		branchID := uuid.NewString()
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO boards (id, title, description, owner_id, default_permission)
+			 VALUES ($1, $2, $3, $4, 'fork')`,
+			boardID,
+			"Welcome to DubheFlow",
+			"Default starter whiteboard supporting real-time collaboration and branching.",
+			adminID,
+		); err != nil {
+			return fmt.Errorf("insert welcome board: %w", err)
+		}
+
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO board_branches (id, board_id, name, is_default, created_by)
+			 VALUES ($1, $2, 'main', TRUE, $3)`,
+			branchID, boardID, adminID,
+		); err != nil {
+			return fmt.Errorf("insert default main branch: %w", err)
+		}
+	}
+
+	return nil
 }

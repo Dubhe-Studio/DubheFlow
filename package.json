@@ -6,19 +6,18 @@
   "description": "DubheFlow — Lightweight multiplayer real-time online whiteboard MVP",
   "workspaces": [
     "packages/shared",
-    "backend",
     "frontend"
   ],
   "scripts": {
-    "dev:backend": "npm run dev --workspace=backend",
+    "dev:backend": "cd backend && go run ./cmd/server",
     "dev:frontend": "npm run dev --workspace=frontend",
     "build:shared": "npm run build --workspace=packages/shared",
-    "build:backend": "npm run build --workspace=backend",
+    "build:backend": "cd backend && go build -o bin/dubheflow-server ./cmd/server",
     "build:frontend": "npm run build --workspace=frontend",
     "build": "npm run build:shared && npm run build:backend && npm run build:frontend",
-    "start": "npm run start --workspace=backend",
+    "start": "./backend/bin/dubheflow-server",
     "fonts:fetch": "node scripts/fetch-fonts.mjs",
-    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=backend && npm run typecheck --workspace=frontend"
+    "typecheck": "npm run typecheck --workspace=packages/shared && npm run typecheck --workspace=frontend && (cd backend && go vet ./...)"
   },
   "engines": {
     "node": ">=18.18.0"
