@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Env & local uploads
+.env
+.env.local
+.env.*.local
+uploads/
+
+# Downloaded font binaries (fetched during build/setup)
+frontend/public/fonts/*.woff2
+frontend/public/fonts/*.ttf
+frontend/public/fonts/*.otf
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
