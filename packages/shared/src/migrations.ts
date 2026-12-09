@@ -7,6 +7,7 @@ import {
   RenderSpec,
   ShapeElement,
   StickyNoteElement,
+  TextAlign,
   TextElement,
 } from './schema.js';
 import { DEFAULT_FONT_ID, getFontById } from './fonts.js';
@@ -79,9 +80,9 @@ export function migrateAndNormalizeElement(raw: Record<string, unknown>): BoardE
     strokeWidth: normalizeNumber(Math.max(0.5, Number(raw.strokeWidth ?? 2)), 2),
     fontFamily,
     fontSize: normalizeNumber(Math.max(8, Number(raw.fontSize ?? 16)), 2),
-    textAlign: (raw.textAlign === 'left' || raw.textAlign === 'center' || raw.textAlign === 'right')
+    textAlign: ((raw.textAlign === 'left' || raw.textAlign === 'center' || raw.textAlign === 'right')
       ? raw.textAlign
-      : (type === 'shape' ? 'center' : 'left'),
+      : (type === 'shape' ? 'center' : 'left')) as TextAlign,
     renderSpec,
     createdAt: Number(raw.createdAt ?? Date.now()),
     updatedAt: Number(raw.updatedAt ?? Date.now()),

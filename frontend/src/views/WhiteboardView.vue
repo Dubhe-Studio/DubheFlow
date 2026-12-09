@@ -159,7 +159,7 @@ function commitInlineText() {
 async function handleImageUpload(file: File) {
   try {
     let url = '';
-    let assetId = crypto.randomUUID();
+    let assetId: string = crypto.randomUUID();
 
     if (!boardStore.offlineFallback && authStore.user) {
       const form = new FormData();
