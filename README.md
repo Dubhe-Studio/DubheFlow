@@ -7,10 +7,10 @@
 - **无限画布与流畅绘制**：原生 HTML5 Canvas 2D 渲染层与 Vue 响应式完全解耦，支持无限平移缩放、手绘笔迹（`perfect-freehand`）、便签、基础图形（矩形、椭圆、菱形、三角形）、文本、图片上传与智能锚点连线。
 - **多人实时协作**：基于 **Yjs + Hocuspocus** 实现 CRDT 无冲突状态同步、实时多人光标（Awareness）与本地/协作撤销重做（`Y.UndoManager`）。
 - **图元版本控制与规范化渲染**：`@dubheflow/shared` 定义严格的 `schemaVersion` 图元数据模型与确定性迁移/归一化管线（像素对齐、固定基线与行高比例、标准几何锚点），保证版本迭代后历史图元与新图元的外观和对齐完全一致。
-- **免费商用中文字体、像素字体与 Unifont**：
-  - 常用大陆免费商用简体中文字体：思源黑体（Noto Sans SC）、霞鹜文楷（LXGW WenKai）、得意黑（Smiley Sans）
-  - 来自 [FontPixel](https://fontpixel.com/) 的开源像素中英文字体：Fusion Pixel 12px / 16px、Ark Pixel 12px、Press Start 2P
-  - 通用全字符点阵字体：GNU Unifont
+- **免费商用中文字体、FontPixel 像素字体与 Unifont（共 22 款）**：
+  - **大陆免费商用简体中文字体（10 款）**：思源黑体（Noto Sans SC）、思源宋体（Noto Serif SC）、霞鹜文楷（LXGW WenKai）、得意黑（Smiley Sans）、鸿蒙黑体（HarmonyOS Sans SC）、阿里巴巴普惠体 3.0、更纱黑体（Sarasa Gothic SC）、站酷快乐体（ZCOOL KuaiLe）、站酷庆科黄油体（ZCOOL QingKe HuangYou）、马善政毛笔楷书（Ma Shan Zheng）。
+  - **来自 [FontPixel](https://fontpixel.com/) 的开源像素中英文字体（11 款）**：缝合像素体 12px（Fusion Pixel 12px）、缝合粗像素体（Fusion Bold Pixel）、长坂点宋（ChangBanDianSong）、寒蝉点阵体（Chill Bitmap）、人偶仿宋 16（RenOuFangSong 16）、ISAS 仿宋（ISAS FangSong）、ISAS 宋体（ISAS Song）、初宋点阵（ChuSung）、天王星像素（Uranus Pixel）、方舟像素体 12px（Ark Pixel 12px）、Press Start 2P。
+  - **通用全字符点阵字体（1 款）**：GNU Unifont。
 - **国际化与主题切换**：内置 `vue-i18n`（简体中文 / English）与暗黑/浅色模式无缝切换。
 - **账号系统与三级权限治理**：
   - 支持邮箱注册/登录，以及由管理员在界面动态配置的 **GitHub OAuth** 登录。
