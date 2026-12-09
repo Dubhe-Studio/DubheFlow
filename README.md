@@ -61,3 +61,7 @@ npm run dev:frontend
 ## GitHub Actions 自动发布至 GHCR
 
 仓库已内置 `.github/workflows/docker-publish.yml`。每次向任意分支或标签 `git push` 时，工作流会自动构建多阶段 Docker 镜像并推送至 `ghcr.io/<owner>/<repo>`。
+
+## 开源协议
+
+本项目采用 [GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE) 开源协议。
